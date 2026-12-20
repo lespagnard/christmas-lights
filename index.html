@@ -841,6 +841,7 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
 .pick-list{padding-bottom:8px}
 
 .pick-list,.order-list{padding-bottom:90px}
+@media (max-width:899px){.order-list{padding-bottom:230px}}
 
 .gps-row{margin-bottom:10px}
 .gps-row .small{max-width:55%}
@@ -857,6 +858,25 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
   #pickMap{height:240px}
   .gps-row .small{display:none}
 }
+
+.plan-extra{margin-top:10px}
+.plan-extra .btn{min-height:56px}
+.saved-list{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.saved{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px}
+.saved .nm{font-weight:800;font-size:18px}
+.saved .sub{font-size:14px;color:var(--muted);margin-top:2px}
+.saved .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.saved .acts .btn{min-height:44px;padding:6px 12px;font-size:15px}
+.legs{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.leg{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:12px}
+.leg .lt{font-weight:800;font-size:17px}
+.leg .ls{font-size:14px;color:var(--muted);margin:4px 0 10px}
+
+.btn.disabled{opacity:.45}
+
+.sticky-bar{flex-wrap:wrap}
+.sticky-bar .plan-extra{flex-basis:100%;margin-top:0}
+.sticky-bar .plan-extra .btn{min-height:50px;font-size:16px}
 
 .hidden{display:none!important}
 </style>
@@ -889,6 +909,10 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
         <button class="btn primary big" id="homePlan">🗺️ Plan My Drive</button>
         <button class="btn green big hidden" id="homeResume">🚗 Continue Tonight's Drive</button>
       </div>
+    </div>
+    <div class="card hidden" id="homeSavedCard" style="margin-bottom:14px">
+      <h3>💾 Saved Drives</h3>
+      <div class="saved-list" id="homeSaved"></div>
     </div>
     <div class="card">
       <h3>Top rated so far</h3>
@@ -923,6 +947,10 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
         <div class="map-note" id="pickMapNote">Tap a pin on the map to add or remove that stop.</div>
       </div>
     </div>
+    <div class="card hidden" id="planSavedCard" style="margin-top:14px">
+      <h3>💾 Saved Drives</h3>
+      <div class="saved-list" id="planSaved"></div>
+    </div>
     <div class="sticky-bar">
       <button class="btn primary" id="toStep2">Next: Order Stops →</button>
     </div>
@@ -944,6 +972,10 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
       <div class="sticky-bar">
         <button class="btn primary" id="startDrive">🚗 Start Drive</button>
         <button class="btn" id="sendPhone">📱 Send Route to Phone</button>
+        <div class="row plan-extra">
+        <a class="btn grow" id="previewRoute2" target="_blank" rel="noopener">🗺️ Preview Full Route in Google Maps</a>
+        <button class="btn grow" id="saveDrive2">💾 Save My Drive</button>
+        </div>
       </div>
     </div>
   </section>
@@ -969,6 +1001,8 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
           <div class="upnext" id="upNext"></div>
           <div class="queue" id="queue"></div>
           <div class="row" style="margin-top:12px">
+            <a class="btn" id="previewRouteD" target="_blank" rel="noopener">🗺️ Preview Route in Maps</a>
+            <button class="btn" id="saveDriveD">💾 Save My Drive</button>
             <button class="btn sm" id="driveEditRoute">🗺️ Edit Route</button>
             <button class="btn sm red" id="driveEnd">End Drive</button>
           </div>
@@ -1084,6 +1118,31 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
       <button class="btn big" id="expKml">🗺️ 4+ Star Favorites (KML for Google Maps)</button>
       <label class="btn big" for="jsonFile">📂 Restore a Backup (JSON)</label>
       <input type="file" id="jsonFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</div>
+
+<!-- Route legs (more than 10 stops) -->
+<div class="overlay" id="legsOverlay">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <button class="close" data-close="legsOverlay" aria-label="Close">✕</button>
+    <h2>Preview Full Route</h2>
+    <p class="muted small">Google Maps shows up to 10 stops at a time, so this route is split into legs. Open each leg in order; every leg starts where the one before it ended.</p>
+    <div id="legsList" class="legs"></div>
+    <div class="row" style="margin-top:12px"><button class="btn grow" data-close="legsOverlay">Done</button></div>
+  </div>
+</div>
+
+<!-- Save drive -->
+<div class="overlay" id="saveOverlay">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <button class="close" data-close="saveOverlay" aria-label="Close">✕</button>
+    <h2>💾 Save My Drive</h2>
+    <p class="muted small" id="saveInfo"></p>
+    <label class="field-lbl" for="saveName">Name</label>
+    <input id="saveName" maxlength="80" autocomplete="off">
+    <div class="row" style="margin-top:12px">
+      <button class="btn primary big grow" id="saveConfirm">Save Drive</button>
     </div>
   </div>
 </div>
@@ -3417,13 +3476,49 @@ const $$ = (s, r) => Array.from((r||document).querySelectorAll(s));
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ---------- storage ---------- */
-function fresh(){ return {v:1, ratings:{}, skipped:{}, custom:[], edits:{}, removed:[], trip:null, gpsOn:false}; }
+function fresh(){ return {v:1, ratings:{}, skipped:{}, custom:[], edits:{}, removed:[], trip:null, gpsOn:false, savedDrives:[], draftPlan:null}; }
 let S = load();
 function load(){
   try{ const raw = localStorage.getItem(LS_KEY); if(raw){ const o = JSON.parse(raw); return Object.assign(fresh(), o); } }catch(e){}
   return fresh();
 }
-function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){ toast('Could not save on this device'); } }
+function save(){ if(typeof syncDraft === 'function') syncDraft(); try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){ toast('Could not save on this device'); } }
+
+/* ---------- draft plan persistence ---------- */
+let draftReady = false;
+function syncDraft(){
+  if(!draftReady) return;
+  if(!plan.picked.length && tripOrderIds().length) return; // keep the last draft; an empty plan falls back to tonight's route
+  S.draftPlan = { picked: plan.picked.slice(), order: plan.order.slice() };
+}
+function persistDraft(){
+  if(!draftReady) return;
+  const before = JSON.stringify(S.draftPlan || null);
+  syncDraft();
+  if(JSON.stringify(S.draftPlan || null) !== before){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+}
+function tripOrderIds(){
+  const t = S.trip; if(!t) return [];
+  const arr = Array.isArray(t.ids) ? t.ids : (Array.isArray(t.order) ? t.order : []);
+  return arr.filter(id => byId(id));
+}
+function restorePlan(){
+  const d = S.draftPlan;
+  if(d && Array.isArray(d.picked) && d.picked.length){
+    plan.picked = d.picked.filter(id => byId(id));
+    const o = Array.isArray(d.order) ? d.order.filter(id => plan.picked.includes(id)) : [];
+    plan.order = o.concat(plan.picked.filter(id => !o.includes(id)));
+    return;
+  }
+  // no saved draft: start from tonight's active route so it is already checked and ordered
+  const ids = tripOrderIds();
+  if(!plan.picked.length && ids.length){ plan.picked = ids.slice(); plan.order = ids.slice(); }
+}
+function prefillPlanFromTrip(){
+  if(plan.picked.length || plan.order.length) return;
+  const ids = tripOrderIds();
+  if(ids.length){ plan.picked = ids.slice(); plan.order = ids.slice(); syncDraft(); try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+}
 
 /* ---------- stops ---------- */
 function allStops(){
@@ -3491,7 +3586,7 @@ function show(v){
 }
 $$('#nav button').forEach(b => b.addEventListener('click', () => {
   const n = b.dataset.nav;
-  if(n === 'plan') show(planStep === 2 && plan.order.length ? 'plan2' : 'plan1'); else show(n);
+  if(n === 'plan'){ prefillPlanFromTrip(); show(planStep === 2 && plan.order.length ? 'plan2' : 'plan1'); } else show(n);
 }));
 
 /* ---------- trip planning state ---------- */
@@ -3509,10 +3604,11 @@ function renderHome(){
   $('#homeTop').innerHTML = top.length ? top.map(s => '<div style="padding:4px 0;color:var(--text)"><span style="color:var(--gold)">' + '★'.repeat(bestStars(s.id)) + '</span> ' + esc(s.name) + '</div>').join('') : 'No ratings yet. Your ratings will show up here.';
   const t = S.trip;
   $('#homeResume').classList.toggle('hidden', !(t && t.ids && t.ids.length && !t.ended));
+  renderSaved('homeSaved', 'homeSavedCard');
 }
-$('#homePlan').onclick = () => { planStep = 1; show('plan1'); };
+$('#homePlan').onclick = () => { prefillPlanFromTrip(); planStep = 1; show('plan1'); };
 $('#homeResume').onclick = () => show('drive');
-$('#driveGoPlan').onclick = () => { planStep = 1; show('plan1'); };
+$('#driveGoPlan').onclick = () => { prefillPlanFromTrip(); planStep = 1; show('plan1'); };
 
 /* ---------- plan step 1 ---------- */
 let pickMap = null, pickLayer = null, mapOk = false;
@@ -3535,6 +3631,7 @@ function metaHtml(s){
 }
 function renderPlan1(){
   planStep = 1;
+  persistDraft();
   $$('#pickChips .chip').forEach(c => {
     if(c.dataset.f === 'hideskip') c.classList.toggle('on', pickHideSkip);
     else c.classList.toggle('on', c.dataset.f === pickFilter);
@@ -3546,6 +3643,7 @@ function renderPlan1(){
   }).join('') : '<div class="empty">No stops match.</div>';
   updatePickCount();
   renderPickMap(list);
+  renderSaved('planSaved', 'planSavedCard');
 }
 function updatePickCount(){
   $('#pickCount').textContent = plan.picked.length;
@@ -3634,6 +3732,8 @@ let routeStart = null; // GPS used for last sort
 function renderPlan2(){
   planStep = 2;
   plan.order = plan.order.filter(id => byId(id));
+  persistDraft();
+  refreshPreview('#previewRoute2', plan.order);
   const list = $('#orderList');
   list.innerHTML = plan.order.length ? plan.order.map((id, i) => {
     const s = byId(id);
@@ -3697,6 +3797,7 @@ $('#orderList').addEventListener('click', e => {
       el.querySelector('[data-mv="1"]').disabled = i === arr.length - 1;
     });
     updateOrderInfo();
+    refreshPreview('#previewRoute2', plan.order);
   };
   list.addEventListener('pointerup', end);
   list.addEventListener('pointercancel', end);
@@ -3862,6 +3963,7 @@ function loadDraft(id){
 }
 function renderDrive(){
   const t = trip(); const ids = tripIds();
+  refreshPreview('#previewRouteD', ids);
   const empty = !t || !ids.length;
   $('#driveEmpty').classList.toggle('hidden', !empty);
   $('#driveActive').classList.toggle('hidden', empty);
@@ -4263,10 +4365,143 @@ $('#jsonFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 
+/* ---------- preview full route in Google Maps ---------- */
+function ll(s){ return s.lat + ',' + s.lng; }
+function mapsUrl(dest, waypoints, origin){
+  let u = 'https://www.google.com/maps/dir/?api=1&travelmode=driving';
+  if(origin) u += '&origin=' + ll(origin);
+  u += '&destination=' + ll(dest);
+  if(waypoints.length) u += '&waypoints=' + waypoints.map(ll).join('|');
+  return u;
+}
+// Google Maps allows up to 10 stops per link (9 waypoints + destination).
+function routeLegs(ids){
+  const st = ids.map(byId).filter(Boolean);
+  if(!st.length) return [];
+  const legs = [];
+  const first = st.slice(0, 10);
+  legs.push({ origin: null, stops: first, from: 0, to: first.length, url: mapsUrl(first[first.length-1], first.slice(0, -1), null) });
+  let start = 9; // index of the stop where the previous leg ended
+  while(start < st.length - 1){
+    const chunk = st.slice(start + 1, start + 10); // up to 9 stops
+    legs.push({ origin: st[start], stops: chunk, from: start + 1, to: start + chunk.length, url: mapsUrl(chunk[chunk.length-1], chunk.slice(0, -1), st[start]) });
+    start += chunk.length;
+  }
+  return legs;
+}
+function openPreview(ids, anchor){
+  ids = (ids || []).filter(id => byId(id));
+  if(!ids.length){ toast('No stops to preview'); if(anchor) anchor.removeAttribute('href'); return; }
+  const legs = routeLegs(ids);
+  if(legs.length === 1){
+    if(anchor){ anchor.href = legs[0].url; return; } // the link itself opens the new tab
+    window.open(legs[0].url, '_blank', 'noopener');
+    return;
+  }
+  if(anchor) anchor.removeAttribute('href');
+  $('#legsList').innerHTML = legs.map((lg, i) => {
+    const a = lg.from + 1, b = lg.to;
+    const bb = lg.origin ? b + 1 : b;
+    const range = a === bb ? 'Stop ' + a : 'Stops ' + a + '\u2013' + bb;
+    const title = lg.origin ? 'Leg ' + (i+1) + ' (Stop ' + lg.from + ' \u2192 ' + range + ')' : 'Leg ' + (i+1) + ' (Your Location \u2192 ' + range + ')';
+    const names = (lg.origin ? [lg.origin] : []).concat(lg.stops).map(s => esc(s.name)).join(' \u2192 ');
+    return '<div class="leg"><div class="lt">' + esc(title) + '</div><div class="ls">' + (lg.origin ? '' : 'Starts from where you are. ') + names + '</div>' +
+      '<a class="btn primary" style="width:100%" target="_blank" rel="noopener" href="' + esc(lg.url) + '" data-leg="' + (i+1) + '">Open Leg ' + (i+1) + ' in Google Maps</a></div>';
+  }).join('');
+  openOverlay('legsOverlay');
+}
+function refreshPreview(sel, ids){
+  const el = $(sel);
+  ids = (ids || []).filter(id => byId(id));
+  const legs = routeLegs(ids);
+  if(legs.length === 1) el.href = legs[0].url; else el.removeAttribute('href');
+  el.classList.toggle('disabled', !ids.length);
+}
+function bindPreview(sel, getIds){
+  const el = $(sel);
+  const prep = () => {
+    const ids = getIds().filter(id => byId(id));
+    const legs = routeLegs(ids);
+    if(legs.length === 1) el.href = legs[0].url; else el.removeAttribute('href');
+  };
+  el.addEventListener('pointerdown', prep);
+  el.addEventListener('focus', prep);
+  el.addEventListener('click', e => {
+    const ids = getIds().filter(id => byId(id));
+    if(!ids.length){ e.preventDefault(); toast('No stops to preview'); return; }
+    if(routeLegs(ids).length > 1){ e.preventDefault(); openPreview(ids, el); }
+    else el.href = routeLegs(ids)[0].url;
+  });
+}
+bindPreview('#previewRoute2', () => plan.order);
+bindPreview('#previewRouteD', () => tripIds());
+
+/* ---------- saved drives ---------- */
+let saveIds = [];
+function savedList(){ if(!Array.isArray(S.savedDrives)) S.savedDrives = []; return S.savedDrives; }
+function defaultDriveName(n){
+  const d = new Date();
+  const mon = d.toLocaleString('en-US', {month:'short'});
+  return 'Drive ' + mon + ' ' + d.getDate() + ' (' + n + ' stop' + (n===1?'':'s') + ')';
+}
+function openSaveDialog(ids){
+  saveIds = (ids || []).filter(id => byId(id));
+  if(!saveIds.length){ toast('No stops to save'); return; }
+  $('#saveName').value = defaultDriveName(saveIds.length);
+  $('#saveInfo').textContent = saveIds.length + ' stop' + (saveIds.length===1?'':'s') + ' in this order: ' + saveIds.slice(0,3).map(id => byId(id).name).join(', ') + (saveIds.length > 3 ? '\u2026' : '');
+  openOverlay('saveOverlay');
+  setTimeout(() => { try{ $('#saveName').focus(); $('#saveName').select(); }catch(e){} }, 50);
+}
+$('#saveDrive2').onclick = () => openSaveDialog(plan.order);
+$('#saveDriveD').onclick = () => openSaveDialog(tripIds());
+$('#saveName').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); $('#saveConfirm').click(); } });
+$('#saveConfirm').onclick = () => {
+  const name = $('#saveName').value.trim() || defaultDriveName(saveIds.length);
+  savedList().unshift({ id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), name, order: saveIds.slice(), createdAt: new Date().toISOString() });
+  save();
+  closeOverlay('saveOverlay');
+  toast('Saved "' + name + '"');
+  if(view === 'home') renderHome(); if(view === 'plan1') renderPlan1();
+};
+function renderSaved(listId, cardId){
+  const list = savedList();
+  $('#' + cardId).classList.toggle('hidden', !list.length);
+  $('#' + listId).innerHTML = list.map(d => {
+    const ids = (d.order || []).filter(id => byId(id));
+    const names = ids.slice(0, 3).map(id => esc(byId(id).name)).join(', ') + (ids.length > 3 ? ' +' + (ids.length - 3) + ' more' : '');
+    return '<div class="saved" data-id="' + esc(d.id) + '"><div class="nm">' + esc(d.name) + '</div><div class="sub">' + ids.length + ' stop' + (ids.length===1?'':'s') + (names ? ' \u00b7 ' + names : '') + '</div>' +
+      '<div class="acts"><button class="btn green" data-act="start">\u25b6 Start Drive</button><button class="btn" data-act="edit">Edit Order</button>' +
+      '<button class="btn" data-act="maps">\ud83d\uddfa\ufe0f Maps Preview</button><button class="btn" data-act="qr">\ud83d\udcf1 QR</button><button class="btn red" data-act="delete">Delete</button></div></div>';
+  }).join('');
+}
+function onSavedClick(e){
+  const btn = e.target.closest('[data-act]'); if(!btn) return;
+  const box = btn.closest('.saved'); const d = savedList().find(x => x.id === box.dataset.id); if(!d) return;
+  const ids = (d.order || []).filter(id => byId(id));
+  const act = btn.dataset.act;
+  if(act === 'start'){ if(!ids.length){ toast('This drive has no stops'); return; } startTrip(ids); show('drive'); }
+  else if(act === 'edit'){ plan.picked = ids.slice(); plan.order = ids.slice(); routeStart = null; save(); show('plan2'); }
+  else if(act === 'maps'){ openPreview(ids, null); }
+  else if(act === 'qr'){
+    if(!ids.length){ toast('This drive has no stops'); return; }
+    const url = routeUrl(ids); $('#qrLink').textContent = url; drawQr(url); openOverlay('qrOverlay');
+  }
+  else if(act === 'delete'){
+    if(!confirm('Delete saved drive "' + d.name + '"?')) return;
+    S.savedDrives = savedList().filter(x => x.id !== d.id); save();
+    renderSaved('homeSaved', 'homeSavedCard'); renderSaved('planSaved', 'planSavedCard');
+    toast('Deleted');
+  }
+}
+$('#homeSaved').addEventListener('click', onSavedClick);
+$('#planSaved').addEventListener('click', onSavedClick);
+
 /* ---------- boot ---------- */
 $('#yearBadge').textContent = YEAR + ' season';
 const fromLink = applyRouteHash();
 if(S.gpsOn) startWatch(() => {});
+restorePlan();
+draftReady = true;
 let startView = 'home';
 if(fromLink) startView = 'drive';
 else { try{ const lv = localStorage.getItem(LS_KEY + '.view'); if(['home','plan1','plan2','drive','stops'].includes(lv)) startView = lv; }catch(e){} }
@@ -4276,7 +4511,7 @@ window.addEventListener('hashchange', () => { if(applyRouteHash()) show('drive')
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(() => {}); }
 
 // small hook for testing
-window.__lights = { state: () => S, stops: allStops, plan: () => plan, parseKml, makeId, distM };
+window.__lights = { state: () => S, stops: allStops, plan: () => plan, parseKml, makeId, distM, routeLegs };
 })();
 
 </script>
