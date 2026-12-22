@@ -907,6 +907,34 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
 .stop-card.pop{animation:stopPop .38s ease-out}
 @media (prefers-reduced-motion:reduce){.stop-card.pop{animation:none}}
 
+/* Rudolph rating icons */
+.stars button{display:flex;align-items:center;justify-content:center;padding:4px;transition:transform .12s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;touch-action:manipulation}
+.stars button svg.deer{width:42px;height:42px;display:block;pointer-events:none}
+.stars.sm button svg.deer{width:34px;height:34px}
+.stars button.lit{background:rgba(239,68,68,.14);border-color:#f59e0b;box-shadow:0 0 14px rgba(239,68,68,.25), inset 0 0 10px rgba(251,191,36,.12);text-shadow:none}
+.stars button:active{transform:scale(.9)}
+.stars button.lit svg.deer{animation:deerPop .22s ease-out}
+@keyframes deerPop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+svg.deer .d-ant{stroke:#475569}
+svg.deer .d-ear{fill:#334155}
+svg.deer .d-head{fill:#334155}
+svg.deer .d-snout{fill:#475569}
+svg.deer .d-eye{fill:#1e293b}
+svg.deer .d-nose{fill:#64748b}
+svg.deer .d-spark, svg.deer .d-glow{display:none}
+svg.deer.on .d-ant{stroke:#f59e0b}
+svg.deer.on .d-ear{fill:#d97706}
+svg.deer.on .d-head{fill:#fbbf24}
+svg.deer.on .d-snout{fill:#fde68a}
+svg.deer.on .d-eye{fill:#0f172a}
+svg.deer.on .d-nose{fill:#ef4444}
+svg.deer.on .d-spark, svg.deer.on .d-glow{display:inline}
+.deer-row{display:inline-flex;align-items:center;gap:1px;vertical-align:-4px}
+.deer-row svg.deer{width:18px;height:18px;display:block}
+.pill.star{display:inline-flex;align-items:center;padding:1px 7px}
+.pill.star .deer-row svg.deer{width:16px;height:16px}
+@media (prefers-reduced-motion:reduce){.stars button.lit svg.deer{animation:none}}
+
 .hidden{display:none!important}
 </style>
 </head>
@@ -932,7 +960,7 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
       <div class="stats">
         <div class="stat"><b id="stStops">0</b><span>stops</span></div>
         <div class="stat"><b id="stRated">0</b><span>rated</span></div>
-        <div class="stat"><b id="stTop">0</b><span>4+ stars</span></div>
+        <div class="stat"><b id="stTop">0</b><span>4+ reindeer</span></div>
       </div>
       <div style="margin-top:16px" class="row">
         <button class="btn primary big" id="homePlan">🗺️ Plan My Drive</button>
@@ -959,7 +987,7 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
         <div class="chips" id="pickChips">
           <button class="chip on" data-f="all">All</button>
           <button class="chip" data-f="unvisited">Unvisited</button>
-          <button class="chip" data-f="top">4+ Stars</button>
+          <button class="chip" data-f="top">4+ Reindeer</button>
           <button class="chip" data-f="fm">FM Radio</button>
           <button class="chip on" data-f="hideskip">Hide Skipped</button>
         </div>
@@ -1060,7 +1088,7 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
       <button class="chip on" data-f="all">All</button>
       <button class="chip" data-f="unvisited">Unvisited</button>
       <button class="chip" data-f="rated">Rated</button>
-      <button class="chip" data-f="top">4+ Stars</button>
+      <button class="chip" data-f="top">4+ Reindeer</button>
       <button class="chip" data-f="skipped">Skipped for Good</button>
     </div>
     <div id="allList"></div>
@@ -1150,7 +1178,7 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
     <div class="row" style="flex-direction:column;align-items:stretch">
       <button class="btn big" id="expJson">💾 Backup (JSON) — stops, ratings, route</button>
       <button class="btn big" id="expCsv">📄 Spreadsheet (CSV)</button>
-      <button class="btn big" id="expKml">🗺️ 4+ Star Favorites (KML for Google Maps)</button>
+      <button class="btn big" id="expKml">🗺️ 4+ Reindeer Favorites (KML for Google Maps)</button>
       <label class="btn big" for="jsonFile">📂 Restore a Backup (JSON)</label>
       <input type="file" id="jsonFile" accept=".json,application/json" hidden>
     </div>
@@ -3688,7 +3716,7 @@ function renderHome(){
   $('#stRated').textContent = stops.filter(s => isRated(s.id)).length;
   $('#stTop').textContent = stops.filter(s => bestStars(s.id) >= 4).length;
   const top = stops.filter(s => bestStars(s.id) >= 4).sort((a,b) => bestStars(b.id)-bestStars(a.id)).slice(0,6);
-  $('#homeTop').innerHTML = top.length ? top.map(s => '<div style="padding:4px 0;color:var(--text)"><span style="color:var(--gold)">' + '★'.repeat(bestStars(s.id)) + '</span> ' + esc(s.name) + '</div>').join('') : 'No ratings yet. Your ratings will show up here.';
+  $('#homeTop').innerHTML = top.length ? top.map(s => '<div style="padding:4px 0;color:var(--text)">' + deerRow(bestStars(s.id)) + ' ' + esc(s.name) + '</div>').join('') : 'No ratings yet. Your ratings will show up here.';
   const t = S.trip;
   $('#homeResume').classList.toggle('hidden', !(t && t.ids && t.ids.length && !t.ended));
   renderSaved('homeSaved', 'homeSavedCard');
@@ -3711,7 +3739,7 @@ function metaHtml(s){
   const bits = [];
   if(s.fm) bits.push('<span class="pill">📻 ' + esc(fmText(s.fm)) + '</span>');
   const st = bestStars(s.id);
-  if(st) bits.push('<span class="pill star">' + '★'.repeat(st) + '</span>');
+  if(st) bits.push('<span class="pill star">' + deerRow(st) + '</span>');
   if(isSkipped(s.id)) bits.push('<span class="pill skip">Skipped for good</span>');
   if(s.custom) bits.push('<span class="muted">Added by you</span>');
   return bits.join('');
@@ -4002,10 +4030,38 @@ function closeOverlay(id){ $('#' + id).classList.remove('open'); }
 $$('[data-close]').forEach(b => b.addEventListener('click', () => closeOverlay(b.dataset.close)));
 $$('.overlay').forEach(o => o.addEventListener('click', e => { if(e.target === o && o.id !== 'gpsOverlay') closeOverlay(o.id); }));
 
-/* ---------- stars & tags widgets ---------- */
+/* ---------- reindeer rating icon (Rudolph face) ---------- */
+function deerSvg(on){
+  return '<svg class="deer' + (on ? ' on' : '') + '" viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">' +
+    '<path class="d-ant" d="M22 22 C16 16, 12 10, 12 6 M16 15 C11 14, 8 12, 6 9 M19 19 C19 13, 21 9, 23 7" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<path class="d-ant" d="M42 22 C48 16, 52 10, 52 6 M48 15 C53 14, 56 12, 58 9 M45 19 C45 13, 43 9, 41 7" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<ellipse class="d-ear" cx="15" cy="27" rx="6" ry="3.6" transform="rotate(-20 15 27)"/>' +
+    '<ellipse class="d-ear" cx="49" cy="27" rx="6" ry="3.6" transform="rotate(20 49 27)"/>' +
+    '<path class="d-head" d="M18 30 C18 22, 24 19, 32 19 C40 19, 46 22, 46 30 C46 38, 43 47, 39 52 C37 55, 35 56, 32 56 C29 56, 27 55, 25 52 C21 47, 18 38, 18 30 Z"/>' +
+    '<ellipse class="d-snout" cx="32" cy="46" rx="9" ry="7"/>' +
+    '<circle class="d-eye" cx="25" cy="34" r="2.6"/>' +
+    '<circle class="d-eye" cx="39" cy="34" r="2.6"/>' +
+    '<circle class="d-spark" cx="25.8" cy="33.1" r="0.9" fill="#ffffff"/>' +
+    '<circle class="d-spark" cx="39.8" cy="33.1" r="0.9" fill="#ffffff"/>' +
+    '<circle class="d-glow" cx="32" cy="44" r="7.5" fill="rgba(239,68,68,0.35)"/>' +
+    '<circle class="d-nose" cx="32" cy="44" r="4.6"/>' +
+    '<circle class="d-spark" cx="30.6" cy="42.6" r="1.3" fill="#fecaca"/>' +
+    '</svg>';
+}
+// small row of lit reindeer for lists and badges
+function deerRow(n){
+  n = Math.max(0, Math.min(5, n || 0));
+  if(!n) return '';
+  let h = '<span class="deer-row" role="img" aria-label="' + n + ' out of 5 reindeer">';
+  for(let i = 0; i < n; i++) h += deerSvg(true);
+  return h + '</span>';
+}
+function deerWord(n){ return n + ' reindeer'; }
+
+/* ---------- reindeer rating & tags widgets ---------- */
 function starsHtml(val){
   let h = '';
-  for(let i = 1; i <= 5; i++) h += '<button type="button" data-star="' + i + '" class="' + (i <= val ? 'lit' : '') + '" aria-label="' + i + ' star' + (i>1?'s':'') + '">★</button>';
+  for(let i = 1; i <= 5; i++) h += '<button type="button" data-star="' + i + '" class="' + (i <= val ? 'lit' : '') + '" aria-label="Rate ' + i + ' out of 5 reindeer" aria-pressed="' + (i <= val) + '">' + deerSvg(i <= val) + '</button>';
   return h;
 }
 function bindStars(box, get, set){
@@ -4017,8 +4073,13 @@ function bindStars(box, get, set){
   });
 }
 function paintStars(box, val, labelEl){
-  $$('[data-star]', box).forEach(b => b.classList.toggle('lit', Number(b.dataset.star) <= val));
-  if(labelEl) labelEl.textContent = val ? val + ' star' + (val>1?'s':'') + ' · ' + STAR_WORDS[val] : 'Tap a star to rate';
+  $$('[data-star]', box).forEach(b => {
+    const on = Number(b.dataset.star) <= val;
+    b.classList.toggle('lit', on);
+    b.setAttribute('aria-pressed', on);
+    const svg = b.querySelector('svg.deer'); if(svg) svg.classList.toggle('on', on);
+  });
+  if(labelEl) labelEl.textContent = val ? val + ' / 5 — ' + STAR_WORDS[val] : 'Tap a reindeer to rate';
 }
 function tagsHtml(sel){ return TAGS.map(t => '<button type="button" class="tag' + (sel.includes(t) ? ' on' : '') + '" data-tag="' + esc(t) + '">' + esc(t) + '</button>').join(''); }
 function bindTags(box, getArr){
@@ -4082,8 +4143,8 @@ function renderDrive(){
     const rated = ids.filter(id => t.results[id] === 'rated');
     const best = rated.filter(id => bestStars(id) >= 4);
     card.innerHTML = '<div class="stop-card done-card"><div class="big-emoji">🎄</div><h2>That\'s the end of tonight\'s route!</h2>' +
-      '<p class="muted">You rated ' + rated.length + ' stop' + (rated.length===1?'':'s') + (best.length ? ', and ' + best.length + ' got 4 or 5 stars.' : '.') + '</p>' +
-      (best.length ? '<div style="text-align:left;margin:10px 0">' + best.sort((a,b)=>bestStars(b)-bestStars(a)).map(id => '<div style="padding:3px 0"><span style="color:var(--gold)">' + '★'.repeat(bestStars(id)) + '</span> ' + esc(byId(id).name) + '</div>').join('') + '</div>' : '') +
+      '<p class="muted">You rated ' + rated.length + ' stop' + (rated.length===1?'':'s') + (best.length ? ', and ' + best.length + ' got 4 or 5 reindeer.' : '.') + '</p>' +
+      (best.length ? '<div style="text-align:left;margin:10px 0">' + best.sort((a,b)=>bestStars(b)-bestStars(a)).map(id => '<div style="padding:3px 0">' + deerRow(bestStars(id)) + ' ' + esc(byId(id).name) + '</div>').join('') + '</div>' : '') +
       '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="doneBack">← Back to Last Stop</button><button class="btn primary" id="donePlan">🗺️ Plan Another Drive</button></div></div>';
     $('#doneBack').onclick = () => { t.idx = ids.length - 1; save(); renderDrive(); scrollDriveTop(); popStopCard(); };
     $('#donePlan').onclick = () => { planStep = 1; show('plan1'); };
@@ -4123,7 +4184,7 @@ function renderDrive(){
   $('#upNext').innerHTML = '<div class="small muted" style="font-weight:800;letter-spacing:1px">UP NEXT</div>' + (nx ? '<div style="font-weight:800;font-size:19px;margin-top:2px">' + esc(nx.name) + '</div>' + (nx.fm ? '<span class="pill">📻 ' + esc(fmText(nx.fm)) + '</span>' : '') : '<div class="muted">This is the last stop on tonight\'s route.</div>');
   $('#queue').innerHTML = '<div class="small muted" style="font-weight:800;letter-spacing:1px">TONIGHT\'S ROUTE · tap to jump</div>' + ids.map((id, i) => {
     const s = byId(id), r = t.results[id];
-    const st = r === 'rated' ? '<span style="color:var(--gold)">' + '★'.repeat(bestStars(id) || 0) + '</span>' : esc(resultLabel(r));
+    const st = r === 'rated' ? deerRow(bestStars(id) || 0) : esc(resultLabel(r));
     return '<div class="q' + (!done && i === t.idx ? ' cur' : '') + '" data-i="' + i + '"><div class="num">' + (i+1) + '</div><div class="nm">' + esc(s.name) + '</div><div class="st">' + st + '</div></div>';
   }).join('');
 }
@@ -4215,7 +4276,7 @@ $('#gpsSave').onclick = () => {
     if(t && !t.ended && t.ids.includes(id) && gpsDraft.stars) t.results[id] = 'rated';
     dismissed.add(id);
     save();
-    toast(gpsDraft.stars ? 'Saved ' + gpsDraft.stars + ' star' + (gpsDraft.stars>1?'s':'') + ' for ' + gpsStop.name : 'Saved');
+    toast(gpsDraft.stars ? 'Saved ' + deerWord(gpsDraft.stars) + ' for ' + gpsStop.name : 'Saved');
     if(draft && draft.id === id) draft = null;
   }
   closeGps(false);
@@ -4242,7 +4303,7 @@ function historyHtml(s){
   const years = Object.keys(r).sort().reverse();
   return years.map(y => {
     const x = r[y]; const bits = [];
-    if(x.stars) bits.push('<span style="color:var(--gold)">' + '★'.repeat(x.stars) + '</span>');
+    if(x.stars) bits.push(deerRow(x.stars));
     if(x.tags && x.tags.length) bits.push(esc(x.tags.join(', ')));
     if(x.note) bits.push('“' + esc(x.note) + '”');
     return bits.length ? '<div class="hist"><b>' + esc(y) + ':</b> ' + bits.join(' · ') + '</div>' : '';
@@ -4439,7 +4500,7 @@ $('#expJson').onclick = () => {
 };
 function csvCell(v){ v = String(v==null?'':v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
 $('#expCsv').onclick = () => {
-  const rows = [['Name','Latitude','Longitude','FM Station','Notes','Year','Stars','Tags','Rating Note','Skipped for Good']];
+  const rows = [['Name','Latitude','Longitude','FM Station','Notes','Year','Reindeer','Tags','Rating Note','Skipped for Good']];
   allStops().forEach(s => {
     const r = S.ratings[s.id] || {};
     const years = Object.keys(r);
@@ -4452,10 +4513,10 @@ $('#expCsv').onclick = () => {
 function xmlEsc(s){ return String(s==null?'':s).replace(/[<>&'"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c])); }
 $('#expKml').onclick = () => {
   const fav = allStops().filter(s => bestStars(s.id) >= 4);
-  if(!fav.length){ toast('No 4+ star stops yet'); return; }
+  if(!fav.length){ toast('No 4+ reindeer stops yet'); return; }
   const pms = fav.map(s => {
     const r = ratingOf(s.id) || {};
-    const d = ['★'.repeat(bestStars(s.id)), s.fm ? fmText(s.fm) : '', (r.tags||[]).join(', '), r.note||'', s.desc||''].filter(Boolean).join(' · ');
+    const d = [bestStars(s.id) + '/5 reindeer', s.fm ? fmText(s.fm) : '', (r.tags||[]).join(', '), r.note||'', s.desc||''].filter(Boolean).join(' · ');
     return '  <Placemark><name>' + xmlEsc(s.name) + '</name><description>' + xmlEsc(d) + '</description><Point><coordinates>' + s.lng + ',' + s.lat + ',0</coordinates></Point></Placemark>';
   }).join('\n');
   const kml = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n  <name>Christmas Lights Favorites ' + YEAR + '</name>\n' + pms + '\n</Document>\n</kml>\n';
@@ -4695,7 +4756,7 @@ $('#dpSave').onclick = () => {
   if(rated && activeTrip() && trip().ids.includes(id)) trip().results[id] = 'rated';
   save();
   closeOverlay('dropOverlay');
-  toast('Saved "' + name + '"' + (dp.stars ? ' · ' + dp.stars + ' star' + (dp.stars>1?'s':'') : '') + (added ? ' · added to tonight\'s route' : ''));
+  toast('Saved "' + name + '"' + (dp.stars ? ' · ' + deerWord(dp.stars) : '') + (added ? ' · added to tonight\'s route' : ''));
   dp = null;
   if(view === 'drive') renderDrive(); else show(view);
 };
