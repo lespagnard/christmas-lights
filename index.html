@@ -903,6 +903,10 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
 .leaflet-interactive.route-line{filter:drop-shadow(0 0 3px rgba(47,128,237,.6))}
 @media (min-width:900px){ .tm-wrap{max-width:1200px;margin:0 auto} .tm-bar{max-width:720px;margin:0 auto} }
 
+@keyframes stopPop{0%{opacity:.25;transform:scale(.975) translateY(8px)}100%{opacity:1;transform:none}}
+.stop-card.pop{animation:stopPop .38s ease-out}
+@media (prefers-reduced-motion:reduce){.stop-card.pop{animation:none}}
+
 .hidden{display:none!important}
 </style>
 </head>
@@ -4044,6 +4048,22 @@ function loadDraft(id){
   const s = byId(id) || {};
   draft = { id, stars: r.stars || 0, tags: (r.tags||[]).slice(), note: r.note || '', fm: r.fm || s.fm || '' };
 }
+let lastDriveStop = null;
+function scrollDriveTop(){
+  try{ window.scrollTo({ top: 0, left: 0, behavior: 'smooth' }); }catch(e){}
+  window.scrollTo(0, 0);
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+}
+function popStopCard(){
+  const c = $('#driveCard .stop-card'); if(!c) return;
+  c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+}
+function nextStopMsg(prefix){
+  const ids = tripIds(), t = trip();
+  if(t && t.idx < ids.length) return prefix + ' Next: ' + byId(ids[t.idx]).name;
+  return prefix + ' That was the last stop.';
+}
 function renderDrive(){
   const t = trip(); const ids = tripIds();
   refreshPreview('#previewRouteD', ids);
@@ -4065,7 +4085,7 @@ function renderDrive(){
       '<p class="muted">You rated ' + rated.length + ' stop' + (rated.length===1?'':'s') + (best.length ? ', and ' + best.length + ' got 4 or 5 stars.' : '.') + '</p>' +
       (best.length ? '<div style="text-align:left;margin:10px 0">' + best.sort((a,b)=>bestStars(b)-bestStars(a)).map(id => '<div style="padding:3px 0"><span style="color:var(--gold)">' + '★'.repeat(bestStars(id)) + '</span> ' + esc(byId(id).name) + '</div>').join('') + '</div>' : '') +
       '<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="doneBack">← Back to Last Stop</button><button class="btn primary" id="donePlan">🗺️ Plan Another Drive</button></div></div>';
-    $('#doneBack').onclick = () => { t.idx = ids.length - 1; save(); renderDrive(); };
+    $('#doneBack').onclick = () => { t.idx = ids.length - 1; save(); renderDrive(); scrollDriveTop(); popStopCard(); };
     $('#donePlan').onclick = () => { planStep = 1; show('plan1'); };
   } else {
     const id = ids[t.idx];
@@ -4093,10 +4113,10 @@ function renderDrive(){
     $('#driveFm').addEventListener('input', e => draft.fm = e.target.value.trim());
     $('#driveNote').addEventListener('input', e => draft.note = e.target.value);
     $('#saveNext').onclick = () => saveAndNext(id);
-    $('#skipTonight').onclick = () => { t.results[id] = 'skipTonight'; advance(); toast('Skipped for tonight'); };
-    $('#skipGood').onclick = () => { t.results[id] = 'skipGood'; S.skipped[id] = true; advance(); toast('Skipped for good. You can restore it in All Stops.'); };
-    $('#prevStop').onclick = () => { if(t.idx > 0){ t.idx--; draft = null; save(); renderDrive(); } };
-    $('#nextNoSave').onclick = () => advance();
+    $('#skipTonight').onclick = () => { t.results[id] = 'skipTonight'; advance('Skipped.'); };
+    $('#skipGood').onclick = () => { t.results[id] = 'skipGood'; S.skipped[id] = true; advance('Skipped for good.'); };
+    $('#prevStop').onclick = () => { if(t.idx > 0){ t.idx--; draft = null; save(); renderDrive(); scrollDriveTop(); popStopCard(); } };
+    $('#nextNoSave').onclick = () => advance('Next stop.');
   }
   // up next + queue
   const nx = !done && t.idx + 1 < ids.length ? byId(ids[t.idx+1]) : null;
@@ -4107,7 +4127,11 @@ function renderDrive(){
     return '<div class="q' + (!done && i === t.idx ? ' cur' : '') + '" data-i="' + i + '"><div class="num">' + (i+1) + '</div><div class="nm">' + esc(s.name) + '</div><div class="st">' + st + '</div></div>';
   }).join('');
 }
-function advance(){ const t = trip(); t.idx = Math.min(t.idx + 1, tripIds().length); draft = null; save(); renderDrive(); }
+function advance(msgPrefix){
+  const t = trip(); t.idx = Math.min(t.idx + 1, tripIds().length); draft = null; save(); renderDrive();
+  if(msgPrefix) toast(nextStopMsg(msgPrefix));
+  scrollDriveTop(); popStopCard();
+}
 function writeRating(id, d){
   if(!S.ratings[id]) S.ratings[id] = {};
   const fm = d.fm ? (String(d.fm).match(/\d{2,3}\.\d/) || [String(d.fm)])[0] : '';
@@ -4116,12 +4140,13 @@ function writeRating(id, d){
 }
 function saveAndNext(id){
   const t = trip();
-  if(draft.stars || draft.tags.length || draft.note){
+  const saved = !!(draft.stars || draft.tags.length || draft.note);
+  if(saved){
     writeRating(id, draft);
     t.results[id] = draft.stars ? 'rated' : (t.results[id] || 'rated');
     if(draft.stars && S.skipped[id]) delete S.skipped[id];
   }
-  advance();
+  advance(saved ? 'Saved!' : 'Next stop.');
 }
 $('#driveCard').addEventListener('click', e => {
   const b = e.target.closest('#driveStars [data-star]');
@@ -4129,7 +4154,7 @@ $('#driveCard').addEventListener('click', e => {
   const tg = e.target.closest('#driveTags [data-tag]');
   if(tg && draft){ const i = draft.tags.indexOf(tg.dataset.tag); if(i >= 0) draft.tags.splice(i,1); else draft.tags.push(tg.dataset.tag); tg.classList.toggle('on', i < 0); }
 });
-$('#queue').addEventListener('click', e => { const q = e.target.closest('.q'); if(!q) return; trip().idx = Number(q.dataset.i); draft = null; save(); renderDrive(); window.scrollTo(0,0); });
+$('#queue').addEventListener('click', e => { const q = e.target.closest('.q'); if(!q) return; trip().idx = Number(q.dataset.i); draft = null; save(); renderDrive(); scrollDriveTop(); popStopCard(); });
 $('#driveEditRoute').onclick = () => { const ids = tripIds(); plan.picked = ids.slice(); plan.order = ids.slice(); show('plan2'); };
 $('#driveEnd').onclick = () => { if(trip()){ trip().ended = true; save(); } planStep = 1; show('home'); };
 
@@ -4194,7 +4219,7 @@ $('#gpsSave').onclick = () => {
     if(draft && draft.id === id) draft = null;
   }
   closeGps(false);
-  if(view === 'drive') renderDrive();
+  if(view === 'drive'){ renderDrive(); scrollDriveTop(); }
 };
 onPos(() => {
   checkNear();
