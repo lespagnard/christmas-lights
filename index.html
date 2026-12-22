@@ -878,6 +878,31 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
 .sticky-bar .plan-extra{flex-basis:100%;margin-top:0}
 .sticky-bar .plan-extra .btn{min-height:50px;font-size:16px}
 
+.drop-btn{background:linear-gradient(180deg,#ff6b6f,var(--red));color:#fff;border-color:var(--red2);font-weight:800}
+.drive-tools{margin:10px 0 2px}
+.drive-tools .btn{min-height:60px;font-size:19px}
+.check-row{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--bg2);border:1.5px solid var(--line);font-weight:700;min-height:56px;cursor:pointer}
+.check-row input{width:28px;height:28px;accent-color:var(--green);flex:none}
+.overlay.tripmap{align-items:stretch;background:#070b16}
+.tm-wrap{width:100%;height:100%;display:flex;flex-direction:column;background:#070b16;position:relative}
+.tm-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.tm-head b{font-size:20px}
+.tm-legend{padding:6px 14px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.tm-legend i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px;border:2px solid #fff}
+#tripMap{flex:1;background:#0a0f1d;min-height:300px}
+.tm-bar{position:absolute;left:10px;right:10px;bottom:calc(12px + var(--safe-b));z-index:1200;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:rgba(16,24,41,.97);border:1.5px solid #2b3a60;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.tm-bar-text{flex:1;min-width:0}
+.tm-name{font-weight:800;font-size:19px;line-height:1.2}
+.tm-bar .btn{min-height:56px;font-size:17px;flex:none}
+.tm-bar .btn.add{background:linear-gradient(180deg,#5ab0ff,#2f80ed);color:#fff;border-color:#2f80ed}
+.tp{width:34px;height:34px;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.7)}
+.tp.blue{background:#2f80ed}
+.tp.blue.cur{box-shadow:0 0 0 5px rgba(246,196,83,.85),0 2px 8px rgba(0,0,0,.7)}
+.tp.gray{background:#8b93a5;width:26px;height:26px;font-size:12px;border-width:2px}
+.tp.muted{background:#4a5266;width:20px;height:20px;border-width:2px;opacity:.85}
+.leaflet-interactive.route-line{filter:drop-shadow(0 0 3px rgba(47,128,237,.6))}
+@media (min-width:900px){ .tm-wrap{max-width:1200px;margin:0 auto} .tm-bar{max-width:720px;margin:0 auto} }
+
 .hidden{display:none!important}
 </style>
 </head>
@@ -975,6 +1000,7 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
         <div class="row plan-extra">
         <a class="btn grow" id="previewRoute2" target="_blank" rel="noopener">🗺️ Preview Full Route in Google Maps</a>
         <button class="btn grow" id="saveDrive2">💾 Save My Drive</button>
+        <button class="btn grow" id="tripMap2">🗺️ Trip Map</button>
         </div>
       </div>
     </div>
@@ -987,12 +1013,17 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
       <div style="font-size:44px">🎄</div>
       <p>No drive planned yet.</p>
       <button class="btn primary big" id="driveGoPlan">🗺️ Plan My Drive</button>
+      <button class="btn big drop-btn" id="dropPinEmpty" style="margin-top:8px">📍 Drop Pin</button>
     </div>
     <div id="driveActive">
       <div class="drive-head">
         <div class="pos" id="drivePos">Stop 1 of 1</div>
       </div>
       <div class="progress"><i id="driveBar"></i></div>
+      <div class="row drive-tools">
+        <button class="btn drop-btn grow" id="dropPinD">📍 Drop Pin</button>
+        <button class="btn grow" id="tripMapD">🗺️ Trip Map</button>
+      </div>
       <div class="drive-grid">
         <div>
           <div id="driveCard"></div>
@@ -1143,6 +1174,58 @@ h2.title{font-size:24px;font-weight:800;margin-bottom:4px}
     <input id="saveName" maxlength="80" autocomplete="off">
     <div class="row" style="margin-top:12px">
       <button class="btn primary big grow" id="saveConfirm">Save Drive</button>
+    </div>
+  </div>
+</div>
+
+<!-- Drop Pin -->
+<div class="overlay" id="dropOverlay">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <button class="close" data-close="dropOverlay" aria-label="Close">✕</button>
+    <h2>📍 Drop Pin</h2>
+    <div class="small" id="dpLocMsg"></div>
+    <label class="field-lbl" for="dpName">Name</label>
+    <input id="dpName" maxlength="80" autocomplete="off">
+    <div id="dpFallback" class="hidden">
+      <div class="row" style="margin-top:8px"><button class="btn grow" id="dpGps">📍 Try GPS Again</button></div>
+      <label class="field-lbl" for="dpAddr">Or look up an address</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="dpAddr" placeholder="Street, city"><button class="btn" id="dpLookup">Find</button></div>
+      <div class="two">
+        <div><label class="field-lbl" for="dpLat">Latitude</label><input id="dpLat" inputmode="decimal" placeholder="38.9000"></div>
+        <div><label class="field-lbl" for="dpLng">Longitude</label><input id="dpLng" inputmode="decimal" placeholder="-94.6000"></div>
+      </div>
+    </div>
+    <div class="field-lbl">Your rating (optional)</div>
+    <div class="stars" id="dpStars"></div>
+    <div class="star-label" id="dpStarLabel"></div>
+    <div class="tags" id="dpTags"></div>
+    <div class="two">
+      <div><label class="field-lbl" for="dpFm">FM station</label><input id="dpFm" inputmode="decimal" placeholder="e.g. 97.7"></div>
+      <div></div>
+    </div>
+    <label class="field-lbl" for="dpNote">Note</label>
+    <textarea id="dpNote" rows="2" placeholder="e.g. huge display, music synced"></textarea>
+    <label class="check-row" id="dpAddRow"><input type="checkbox" id="dpAdd"><span>Add to tonight's route</span></label>
+    <div class="row" style="margin-top:12px"><button class="btn green big grow" id="dpSave">Save Pin</button></div>
+  </div>
+</div>
+
+<!-- Trip Map -->
+<div class="overlay tripmap" id="tripMapOverlay">
+  <div class="tm-wrap" role="dialog" aria-modal="true" aria-label="Trip Map">
+    <div class="tm-head">
+      <div><b>🗺️ Trip Map</b><div class="small muted" id="tmInfo"></div></div>
+      <button class="btn" id="tmClose">✕ Close</button>
+    </div>
+    <div class="tm-legend small" id="tmLegend"></div>
+    <div id="tripMap"></div>
+    <div class="tm-bar hidden" id="tmBar">
+      <div class="tm-bar-text">
+        <div class="small muted" id="tmBarPos"></div>
+        <div class="tm-name" id="tmBarName"></div>
+        <div class="row small" id="tmBarMeta"></div>
+      </div>
+      <button class="btn red" id="tmAction">Remove from Route</button>
     </div>
   </div>
 </div>
@@ -4496,6 +4579,251 @@ function onSavedClick(e){
 $('#homeSaved').addEventListener('click', onSavedClick);
 $('#planSaved').addEventListener('click', onSavedClick);
 
+/* ---------- Drop Pin ---------- */
+let dp = null; // {lat, lng, stars, tags, addTouched, rated}
+function timeLabel(){
+  return new Date().toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
+}
+function activeTrip(){ const t = trip(); return !!(t && !t.ended && Array.isArray(t.ids) && t.ids.length); }
+function dpSetLoc(lat, lng, msg){
+  dp.lat = lat; dp.lng = lng;
+  $('#dpLat').value = lat == null ? '' : Number(lat).toFixed(6);
+  $('#dpLng').value = lng == null ? '' : Number(lng).toFixed(6);
+  $('#dpLocMsg').textContent = msg;
+}
+function dpLocate(){
+  if(pos && S.gpsOn){ dpSetLoc(pos.lat, pos.lng, 'Using your current location'); return; }
+  $('#dpLocMsg').textContent = 'Getting your location…';
+  getOnce(p => dpSetLoc(p.lat, p.lng, 'Using your current location' + (p.acc ? ' (±' + Math.round(p.acc * 3.28084) + ' ft)' : '')),
+    msg => {
+      dpSetLoc(null, null, msg + '. Enter an address or latitude/longitude instead.');
+      $('#dpFallback').classList.remove('hidden');
+    });
+}
+function openDropPin(){
+  dp = { lat: null, lng: null, stars: 0, tags: [], addTouched: false };
+  $('#dpName').value = 'Dropped Pin (' + timeLabel() + ')';
+  $('#dpFm').value = ''; $('#dpNote').value = ''; $('#dpAddr').value = '';
+  $('#dpFallback').classList.add('hidden');
+  $('#dpStars').innerHTML = starsHtml(0);
+  paintStars($('#dpStars'), 0, $('#dpStarLabel'));
+  $('#dpTags').innerHTML = tagsHtml([]);
+  $('#dpAddRow').style.display = activeTrip() || plan.order.length ? '' : 'none';
+  $('#dpAdd').checked = true; // not rated yet: offer to come back to it
+  dpLocate();
+  openOverlay('dropOverlay');
+}
+$('#dropPinD').onclick = openDropPin;
+$('#dropPinEmpty').onclick = openDropPin;
+$('#dpGps').onclick = () => { pos = null; dpLocate(); };
+$('#dpStars').addEventListener('click', e => {
+  const b = e.target.closest('[data-star]'); if(!b || !dp) return;
+  let v = Number(b.dataset.star); if(dp.stars === v) v = 0;
+  dp.stars = v;
+  paintStars($('#dpStars'), v, $('#dpStarLabel'));
+  if(!dp.addTouched) $('#dpAdd').checked = !v; // rated right here: no need to add it to the route
+});
+bindTags($('#dpTags'), () => dp ? dp.tags : []);
+$('#dpAdd').addEventListener('change', () => { if(dp) dp.addTouched = true; });
+$('#dpLookup').onclick = async () => {
+  const q = $('#dpAddr').value.trim(); if(!q) return;
+  $('#dpLocMsg').textContent = 'Looking up address…';
+  try{
+    const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=' + encodeURIComponent(q), {headers:{'Accept':'application/json'}});
+    const arr = await res.json();
+    if(arr && arr.length) dpSetLoc(Number(arr[0].lat), Number(arr[0].lon), 'Found: ' + arr[0].display_name);
+    else $('#dpLocMsg').textContent = 'No match found. Try adding the city, or enter latitude and longitude.';
+  }catch(e){ $('#dpLocMsg').textContent = 'Address lookup needs internet. Enter latitude and longitude instead.'; }
+};
+$('#dpSave').onclick = () => {
+  if(!dp) return;
+  let lat = dp.lat, lng = dp.lng;
+  if(lat == null || lng == null){
+    lat = parseFloat($('#dpLat').value); lng = parseFloat($('#dpLng').value);
+  }
+  if(!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180){ toast('Waiting for a location. Enter an address or latitude/longitude.'); $('#dpFallback').classList.remove('hidden'); return; }
+  const name = $('#dpName').value.trim() || ('Dropped Pin (' + timeLabel() + ')');
+  const fmRaw = $('#dpFm').value.trim();
+  const fm = fmRaw ? ((fmRaw.match(/\d{2,3}\.\d/) || [fmRaw])[0]) : '';
+  const note = $('#dpNote').value.trim();
+  let id = makeId(name, lat, lng), n = 2;
+  while(byId(id) || S.removed.includes(id)){ id = makeId(name + ' #' + n, lat, lng); n++; }
+  S.custom.push({ id, name, lat: Math.round(lat*1e7)/1e7, lng: Math.round(lng*1e7)/1e7, desc: '', fm, custom: true, dropped: true });
+  const rated = !!(dp.stars || dp.tags.length || note);
+  if(rated) writeRating(id, {stars: dp.stars, tags: dp.tags, note, fm});
+  let added = false;
+  if($('#dpAdd').checked && $('#dpAddRow').style.display !== 'none'){
+    if(activeTrip()){
+      const t = trip();
+      // put it right after the current stop so it comes up next
+      const at = Math.min(t.idx + 1, t.ids.length);
+      t.ids.splice(at, 0, id);
+      added = true;
+    }
+    if(!plan.picked.includes(id)) plan.picked.push(id);
+    if(!plan.order.includes(id)){
+      if(activeTrip()){ const o = trip().ids.indexOf(id); plan.order.splice(Math.min(o, plan.order.length), 0, id); }
+      else plan.order.push(id);
+    }
+    added = true;
+  }
+  if(rated && activeTrip() && trip().ids.includes(id)) trip().results[id] = 'rated';
+  save();
+  closeOverlay('dropOverlay');
+  toast('Saved "' + name + '"' + (dp.stars ? ' · ' + dp.stars + ' star' + (dp.stars>1?'s':'') : '') + (added ? ' · added to tonight\'s route' : ''));
+  dp = null;
+  if(view === 'drive') renderDrive(); else show(view);
+};
+
+/* ---------- Trip Map ---------- */
+let tmMap = null, tmLayers = null, tmSource = 'plan', tmRemoved = [], tmSel = null, tmFitted = false;
+function sameIds(a, b){ return a.length === b.length && a.every((x, i) => x === b[i]); }
+function tmDriveMode(){
+  if(!activeTrip()) return false;
+  if(tmSource === 'drive') return true;
+  // opened from Plan step 2: edit tonight's drive too when the plan is that same route
+  return sameIds(plan.order.filter(id => byId(id)), trip().ids.filter(id => byId(id)));
+}
+function tmRoute(){
+  if(tmDriveMode()) return trip().ids.filter(id => byId(id));
+  return plan.order.filter(id => byId(id));
+}
+function tmSetRoute(ids){
+  if(tmDriveMode()){
+    const t = trip();
+    const cur = t.idx < t.ids.length ? t.ids[t.idx] : null; // null = route finished
+    const oldIdx = t.idx;
+    t.ids = ids.slice();
+    if(Array.isArray(t.order)) t.order = ids.slice();
+    if(cur && ids.includes(cur)) t.idx = ids.indexOf(cur);
+    else if(cur){
+      // current stop was removed: land on the stop that followed it
+      let next = null;
+      for(let i = oldIdx + 1; i < (t._prevIds || []).length; i++){ if(ids.includes(t._prevIds[i])){ next = t._prevIds[i]; break; } }
+      t.idx = next ? ids.indexOf(next) : Math.min(oldIdx, ids.length);
+    } else t.idx = ids.length;
+    delete t._prevIds;
+    draft = null;
+  }
+  // keep the plan in step with the drive (or edit the plan directly)
+  const keep = plan.order.filter(id => ids.includes(id));
+  plan.order = tmDriveMode() ? ids.slice() : keep.concat(ids.filter(id => !keep.includes(id)));
+  plan.picked = plan.picked.filter(id => ids.includes(id)).concat(ids.filter(id => !plan.picked.includes(id)));
+  routeStart = null;
+  save();
+}
+function tmRemove(id){
+  const r = tmRoute();
+  if(tmDriveMode()) trip()._prevIds = trip().ids.slice();
+  tmSetRoute(r.filter(x => x !== id));
+  if(!tmRemoved.includes(id)) tmRemoved.push(id);
+  renderTripMap();
+  toast('Removed from route');
+}
+function tmAdd(id){
+  const r = tmRoute();
+  if(r.includes(id)) return;
+  if(tmDriveMode()) trip()._prevIds = trip().ids.slice();
+  tmSetRoute(r.concat([id]));
+  tmRemoved = tmRemoved.filter(x => x !== id);
+  renderTripMap();
+  toast('Added to the end of the route');
+}
+function addBaseLayers(map, onOffline){
+  const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+  const base = L.tileLayer(esri + 'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 19, attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'});
+  const labels = L.tileLayer(esri + 'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, maxZoom: 19});
+  let errs = 0, loads = 0;
+  base.on('tileload', () => { loads++; });
+  base.on('tileerror', () => {
+    errs++;
+    if(errs > 3 && loads === 0){
+      map.removeLayer(base); map.removeLayer(labels);
+      const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, className: 'dark-tiles', attribution: '&copy; OpenStreetMap contributors'});
+      let e2 = 0, l2 = 0;
+      osm.on('tileload', () => l2++);
+      osm.on('tileerror', () => { e2++; if(e2 > 3 && l2 === 0 && onOffline) onOffline(); });
+      osm.addTo(map);
+    }
+  });
+  base.addTo(map);
+  labels.addTo(map);
+}
+function tmIcon(cls, label){ const sz = cls === 'blue' ? 34 : cls === 'gray' ? 26 : 20; return L.divIcon({className:'', html:'<div class="tp ' + cls + '">' + (label == null ? '' : label) + '</div>', iconSize:[sz, sz], iconAnchor:[sz/2, sz/2]}); }
+function openTripMap(source){
+  if(typeof L === 'undefined'){ toast('The map could not load'); return; }
+  tmSource = source; tmRemoved = []; tmSel = null; tmFitted = false;
+  openOverlay('tripMapOverlay');
+  if(!tmMap){
+    tmMap = L.map('tripMap', {zoomControl:true}).setView([38.98, -94.62], 10);
+    addBaseLayers(tmMap);
+    tmLayers = L.layerGroup().addTo(tmMap);
+    tmMap.on('click', () => { tmSel = null; $('#tmBar').classList.add('hidden'); });
+  }
+  renderTripMap();
+  setTimeout(() => { tmMap.invalidateSize(); tmFit(); }, 80);
+}
+function tmFit(){
+  const r = tmRoute().map(byId);
+  const pts = (r.length ? r : allStops()).map(s => [s.lat, s.lng]);
+  if(pts.length) tmMap.fitBounds(pts, {padding:[40, 40], maxZoom: 15});
+  tmFitted = true;
+}
+function renderTripMap(){
+  if(!tmMap) return;
+  tmLayers.clearLayers();
+  const route = tmRoute();
+  const inRoute = new Set(route);
+  const pts = route.map(id => { const s = byId(id); return [s.lat, s.lng]; });
+  if(pts.length > 1) L.polyline(pts, {color:'#4da3ff', weight:4, opacity:.75, className:'route-line'}).addTo(tmLayers);
+  const curId_ = tmDriveMode() && trip().idx < trip().ids.length ? trip().ids[trip().idx] : null;
+  // other stops: removed this session = medium gray, the rest = muted gray
+  allStops().forEach(s => {
+    if(inRoute.has(s.id)) return;
+    const removed = tmRemoved.includes(s.id);
+    const m = L.marker([s.lat, s.lng], {icon: tmIcon(removed ? 'gray' : 'muted'), title: s.name, zIndexOffset: removed ? 200 : 0, keyboard:false});
+    m.on('click', () => tmSelect(s.id));
+    m.addTo(tmLayers);
+  });
+  route.forEach((id, i) => {
+    const s = byId(id);
+    const m = L.marker([s.lat, s.lng], {icon: tmIcon('blue' + (id === curId_ ? ' cur' : ''), i + 1), title: s.name, zIndexOffset: 500});
+    m.on('click', () => tmSelect(id));
+    m.addTo(tmLayers);
+  });
+  const miles = route.length > 1 ? ' · about ' + routeMiles(route, null).toFixed(1) + ' mi' : '';
+  $('#tmInfo').textContent = route.length + ' stop' + (route.length===1?'':'s') + ' in route' + miles + (tmDriveMode() ? ' · tonight\'s drive' : '');
+  $('#tmLegend').innerHTML = '<span><i style="background:#2f80ed"></i>In Route (' + route.length + ')</span><span><i style="background:#8b93a5"></i>Removed / Not in Route</span>' + (curId_ ? '<span><i style="background:#2f80ed;box-shadow:0 0 0 3px #f6c453"></i>Current stop</span>' : '');
+  if(tmSel) tmSelect(tmSel, true); else $('#tmBar').classList.add('hidden');
+}
+function tmSelect(id, keep){
+  const s = byId(id); if(!s){ tmSel = null; $('#tmBar').classList.add('hidden'); return; }
+  tmSel = id;
+  const route = tmRoute();
+  const i = route.indexOf(id);
+  const inRoute = i >= 0;
+  $('#tmBarPos').textContent = inRoute ? 'Stop ' + (i+1) + ' of ' + route.length : (tmRemoved.includes(id) ? 'Removed from route' : 'Not in route');
+  $('#tmBarName').textContent = s.name;
+  $('#tmBarMeta').innerHTML = metaHtml(s);
+  const btn = $('#tmAction');
+  btn.textContent = inRoute ? 'Remove from Route' : 'Add to Route';
+  btn.classList.toggle('red', inRoute);
+  btn.classList.toggle('add', !inRoute);
+  $('#tmBar').classList.remove('hidden');
+}
+$('#tmAction').onclick = () => {
+  if(!tmSel) return;
+  const id = tmSel;
+  if(tmRoute().includes(id)) tmRemove(id); else tmAdd(id);
+};
+$('#tmClose').onclick = () => {
+  closeOverlay('tripMapOverlay');
+  tmSel = null;
+  if(view === 'plan2') renderPlan2(); else if(view === 'drive') renderDrive(); else show(view);
+};
+$('#tripMap2').onclick = () => openTripMap('plan');
+$('#tripMapD').onclick = () => openTripMap('drive');
+
 /* ---------- boot ---------- */
 $('#yearBadge').textContent = YEAR + ' season';
 const fromLink = applyRouteHash();
@@ -4511,7 +4839,7 @@ window.addEventListener('hashchange', () => { if(applyRouteHash()) show('drive')
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){ navigator.serviceWorker.register('sw.js').catch(() => {}); }
 
 // small hook for testing
-window.__lights = { state: () => S, stops: allStops, plan: () => plan, parseKml, makeId, distM, routeLegs };
+window.__lights = { tmRoute: () => tmRoute(), state: () => S, stops: allStops, plan: () => plan, parseKml, makeId, distM, routeLegs };
 })();
 
 </script>
