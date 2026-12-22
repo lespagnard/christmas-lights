@@ -4116,7 +4116,7 @@ function renderDrive(){
     $('#skipTonight').onclick = () => { t.results[id] = 'skipTonight'; advance('Skipped.'); };
     $('#skipGood').onclick = () => { t.results[id] = 'skipGood'; S.skipped[id] = true; advance('Skipped for good.'); };
     $('#prevStop').onclick = () => { if(t.idx > 0){ t.idx--; draft = null; save(); renderDrive(); scrollDriveTop(); popStopCard(); } };
-    $('#nextNoSave').onclick = () => advance('Next stop.');
+    $('#nextNoSave').onclick = () => advance('');
   }
   // up next + queue
   const nx = !done && t.idx + 1 < ids.length ? byId(ids[t.idx+1]) : null;
@@ -4146,7 +4146,7 @@ function saveAndNext(id){
     t.results[id] = draft.stars ? 'rated' : (t.results[id] || 'rated');
     if(draft.stars && S.skipped[id]) delete S.skipped[id];
   }
-  advance(saved ? 'Saved!' : 'Next stop.');
+  advance(saved ? 'Saved!' : '');
 }
 $('#driveCard').addEventListener('click', e => {
   const b = e.target.closest('#driveStars [data-star]');
